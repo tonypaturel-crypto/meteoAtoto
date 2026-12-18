@@ -270,7 +270,7 @@ function sky(code,cc,isDay,rain){
 }
 const SKY={sun:"sun",moon:"night",part:"part",partn:"night",mostly:"part",cloud:"grey",grey:"grey",rain:"rain",shower:"rain",snow:"snow",storm:"storm",fog:"grey"};
 
-async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function getJSON(u){const r=await fetch(u);if(!r.ok){let why="HTTP "+r.status;try{const j=await r.json();if(j&&j.reason)why=j.reason}catch(e){}throw new Error(why)}return r.json()}
 
 async function refresh(){
  if(!place||busy)return;busy=true;$("err").textContent="";
@@ -519,12 +519,15 @@ function setPlace(p){place=p;save(p);refresh()}
 function locate(fallback){
  if(!navigator.geolocation){if(fallback)setPlace(DEF);return}
  $("city").textContent="Localisation…";
+ let done=false;
+ const guard=setTimeout(()=>{if(!done){done=true;if(fallback)setPlace(DEF);else $("city").textContent=place?place.name:""}},12000);
  navigator.geolocation.getCurrentPosition(async pos=>{
+  if(done)return;done=true;clearTimeout(guard);
   const lat=+pos.coords.latitude.toFixed(4),lon=+pos.coords.longitude.toFixed(4);
   let name="Ma position";
   try{const r=await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=fr`);name=r.city||r.locality||name}catch(e){}
   setPlace({name,lat,lon});
- },()=>{if(fallback)setPlace(DEF);else{$("city").textContent=place?place.name:"";$("err").textContent="Position refusée : autorisez la localisation pour Safari dans Réglages."}},{timeout:8000,maximumAge:600000});
+ },()=>{if(done)return;done=true;clearTimeout(guard);if(fallback)setPlace(DEF);else{$("city").textContent=place?place.name:"";$("err").textContent="Position refusée : autorisez la localisation pour Safari dans Réglages."}},{timeout:8000,maximumAge:600000});
 }
 $("geo").addEventListener("click",()=>locate(false));
 $("ref").addEventListener("click",refresh);
