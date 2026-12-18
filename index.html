@@ -345,7 +345,8 @@ function render(d){
  $("mood").textContent=mood;
 
  /* Soleil */
- renderSun(dl,di,h,nowT);
+ SUN={dl,di,off:d.utc_offset_seconds||0};
+ renderSun();
 
  /* Pluie dans l'heure (15 min) */
  const m=d.minutely_15;
@@ -422,11 +423,15 @@ function modelChart(h,idx,di){
 
 function uvLab(u){if(!ok(u))return["–","#9aa9bf"];if(u<3)return["faible","#1e9e5a"];if(u<6)return["modéré","#d8a100"];if(u<8)return["élevé","#e8710c"];if(u<11)return["très élevé","#d6402b"];return["extrême","#8e3ab8"]}
 
-function renderSun(dl,di,h,nowT){
+let SUN=null;
+function placeNow(off){const t=new Date(Date.now()+off*1000);return t.getUTCHours()*60+t.getUTCMinutes()}
+function renderSun(){
+ if(!SUN)return;const {dl,di,off}=SUN;
  const rise=first(dl,"sunrise",di),set=first(dl,"sunset",di);
  const sun=avg(dl,"sunshine_duration",di),light=avg(dl,"daylight_duration",di),uv=avg(dl,"uv_index_max",di);
  const toMin=t=>t?(+t.slice(11,13))*60+(+t.slice(14,16)):null;
- const r=toMin(rise),s=toMin(set),n=toMin(nowT);
+ const r=toMin(rise),s=toMin(set),n=placeNow(off);
+ const nowLab=Math.floor(n/60)+"h"+String(n%60).padStart(2,"0");
  // arc
  const W=320,H=130,x0=30,x1=290,yb=112,R=(x1-x0)/2,cx=(x0+x1)/2;
  let frac=null;if(!di&&r!=null&&s!=null&&n!=null)frac=Math.min(1,Math.max(0,(n-r)/(s-r)));
@@ -437,6 +442,9 @@ function renderSun(dl,di,h,nowT){
   const a=Math.PI*(1-frac),px=cx+R*Math.cos(a),py=yb-R*0.72*Math.sin(a);
   if(frac>0)svg+=`<path d="M${x0} ${yb} A${R} ${R*0.72} 0 0 1 ${px.toFixed(1)} ${py.toFixed(1)}" fill="none" stroke="#ffc533" stroke-width="4" stroke-linecap="round"/>`;
   if(up)svg+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="16" fill="#ffc533" opacity=".25"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="#ffc533"/>`;
+  else svg+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="7" fill="#3b3f8f" stroke="#fff" stroke-width="2.5"/>`;
+  const lx=Math.max(24,Math.min(W-24,px)),ly=up?py-22:py-14;
+  svg+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="${up?"#b36b00":"var(--mute)"}">${nowLab}</text>`;
  }
  svg+=`<text x="${x0}" y="128" text-anchor="middle" font-size="13" fill="var(--mute)">${hm(rise)}</text><text x="${x1}" y="128" text-anchor="middle" font-size="13" fill="var(--mute)">${hm(set)}</text>`;
  svg+=`<text x="${cx}" y="${yb-14}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${di?"Demain":up?"Le soleil est levé":n!=null&&n<r?"Lever à "+hm(rise):"Soleil couché"}</text>`;
@@ -531,6 +539,7 @@ function locate(fallback){
 }
 $("geo").addEventListener("click",()=>locate(false));
 $("ref").addEventListener("click",refresh);
+setInterval(()=>{if(document.visibilityState==="visible")renderSun()},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-last>15*60000)refresh()});
 
 place=load();
